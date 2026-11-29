@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Milk-Run Chains</title>
+<meta name="description" content="แผนเส้นทาง milk-run เข้าโรงงานรถยนต์และเครื่องยนต์ในประเทศไทย (ข้อมูลตัวอย่าง)">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: header → notice → filter chips → card grid grouped by brand */
+:root{
+  --bg:#F2F4F6; --surface:#FFFFFF; --fg:#15202B; --muted:#596673; --line:#D8DEE4;
+  --accent:#0F4C81; --accent-soft:#E3ECF6; --warn-bg:#FFF4D6; --warn-fg:#6B4B00; --warn-line:#EBCB7A;
+  --font:"IBM Plex Sans Thai",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#0E141A; --surface:#161F28; --fg:#E5EBF0; --muted:#94A2AF; --line:#2A3642;
+  --accent:#7DB2EC; --accent-soft:#1B2D40; --warn-bg:#2D2510; --warn-fg:#F1D58C; --warn-line:#5C4A1C; color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.55}
+.wrap{max-width:1180px;margin:0 auto;padding-block:32px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:22px}
+header{display:flex;flex-direction:column;gap:6px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+h1{margin:0;font-size:clamp(26px,3.6vw,36px);line-height:1.25;font-weight:700;text-wrap:balance}
+h2{margin:0;font-size:16px;font-weight:600}
+.sub{margin:0;color:var(--muted);max-width:70ch}
+.notice{background:var(--warn-bg);color:var(--warn-fg);border:1px solid var(--warn-line);border-radius:8px;padding:10px 14px;font-size:14px}
+.filters{display:flex;flex-wrap:wrap;gap:8px}
+.filters button{font:inherit;font-size:14px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.filters button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.filters button:focus-visible,a.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.brand{display:flex;flex-direction:column;gap:10px}
+.brand-head{display:flex;align-items:baseline;gap:10px}
+.brand-head span{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+a.card{display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;color:inherit;text-decoration:none;min-width:0}
+a.card:hover{border-color:var(--accent);background:var(--accent-soft)}
+.card .t{font-weight:600}
+.card .loc{font-size:13px;color:var(--muted)}
+.tag{align-self:flex-start;font-size:11.5px;padding:1px 8px;border-radius:4px;border:1px solid var(--line);color:var(--muted)}
+.tag.engine{border-color:var(--accent);color:var(--accent)}
+.card .go{font-family:var(--mono);font-size:12px;color:var(--accent);margin-top:auto}
+footer{font-size:13px;color:var(--muted)}
+footer ul{margin:6px 0 0;padding-left:20px;display:grid;gap:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Milk-run routing · ข้อมูลตัวอย่าง</div>
+    <h1>แผนเส้นทาง Milk-Run เข้าโรงงานยานยนต์</h1>
+    <p class="sub">รวมแผนที่ milk-run ของโรงงานประกอบรถยนต์ เครื่องยนต์ รถบรรทุก และรถจักรยานยนต์ในประเทศไทย แต่ละหน้าปรับประเภทรถ จำนวนรอบต่อวัน และจำนวนจุดรับต่อเส้นทางได้ แล้วจะคำนวณเส้นทางใหม่ทันที</p>
+  </header>
+
+  <div class="notice" role="note"><b>ข้อมูลสมมติเพื่อสาธิตเท่านั้น</b> รายชื่อ supplier ชิ้นส่วน ปริมาณ และพิกัดในทุกหน้าเป็นข้อมูลตัวอย่าง ไม่ใช่เครือข่าย supplier จริงของผู้ผลิตรายใด และตำแหน่งโรงงานเป็นค่าประมาณ</div>
+
+  <div class="filters" role="group" aria-label="กรองตามประเภทโรงงาน" id="filters">
+    <button type="button" data-f="all" aria-pressed="true">ทั้งหมด</button>
+    <button type="button" data-f="vehicle" aria-pressed="false">โรงงานประกอบรถ</button>
+    <button type="button" data-f="engine" aria-pressed="false">โรงงานเครื่องยนต์</button>
+  </div>
+
+  <main id="list"></main>
+
+  <footer>
+    <b>วิธีคำนวณ</b>
+    <ul>
+      <li>จัดเส้นทางด้วยวิธี Clarke–Wright savings โดยจำกัดความจุรถ จำนวนจุดรับต่อเส้นทาง และเวลาต่อรอบไม่เกิน 5 ชั่วโมง</li>
+      <li>เส้นบนแผนที่เป็นเส้นตรงลากระหว่างจุด ไม่ได้วิ่งตามถนนจริง ระยะทางถนนประมาณจากระยะเส้นตรง × 1.35</li>
+      <li>จำนวนรถคิดแยกทีละเส้นทาง ยังไม่ได้คิดกรณีรถคันเดียววิ่งหลายเส้นทาง</li>
+    </ul>
+  </footer>
+</div>
+
+<script>
+const PLANTS=[
+ {brand:'โตโยต้า',name:'บ้านโพธิ์',loc:'อ.บ้านโพธิ์ ฉะเชิงเทรา',kind:'vehicle',tag:'ประกอบรถยนต์',file:'toyota-ban-pho.html'},
+ {brand:'โตโยต้า',name:'เกตเวย์',loc:'นิคมฯ เกตเวย์ซิตี้ ฉะเชิงเทรา',kind:'vehicle',tag:'ประกอบรถยนต์',file:'toyota-gateway.html'},
+ {brand:'โตโยต้า',name:'สำโรง',loc:'สำโรง สมุทรปราการ',kind:'vehicle',tag:'ประกอบรถยนต์',file:'toyota-samrong.html'},
+ {brand:'โตโยต้า',name:'โรงงานเครื่องยนต์ อมตะซิตี้',loc:'นิคมฯ อมตะซิตี้ ชลบุรี',kind:'engine',tag:'เครื่องยนต์',file:'toyota-engine-amata.html'},
+ {brand:'ฮอนด้า',name:'ปราจีนบุรี',loc:'นิคมฯ โรจนะ ปราจีนบุรี',kind:'vehicle',tag:'ประกอบรถยนต์',file:'honda-prachinburi.html'},
+ {brand:'ฮอนด้า',name:'อยุธยา',loc:'นิคมฯ โรจนะ อยุธยา',kind:'vehicle',tag:'ประกอบรถยนต์',file:'honda-ayutthaya.html'},
+ {brand:'ฮอนด้า',name:'ลาดกระบัง',loc:'นิคมฯ ลาดกระบัง กรุงเทพฯ',kind:'vehicle',tag:'รถจักรยานยนต์',file:'honda-lat-krabang-motorcycle.html'},
+ {brand:'ฮอนด้า',name:'โรงงานเครื่องยนต์ อยุธยา',loc:'นิคมฯ โรจนะ อยุธยา',kind:'engine',tag:'เครื่องยนต์',file:'honda-engine-ayutthaya.html'},
+ {brand:'อีซูซุ',name:'สำโรง',loc:'สำโรง สมุทรปราการ',kind:'vehicle',tag:'ประกอบรถยนต์',file:'isuzu-samrong.html'},
+ {brand:'อีซูซุ',name:'เกตเวย์',loc:'นิคมฯ เกตเวย์ซิตี้ ฉะเชิงเทรา',kind:'vehicle',tag:'ประกอบรถยนต์',file:'isuzu-gateway.html'},
+ {brand:'อีซูซุ',name:'โรงงานเครื่องยนต์ เกตเวย์',loc:'นิคมฯ เกตเวย์ซิตี้ ฉะเชิงเทรา',kind:'engine',tag:'เครื่องยนต์',file:'isuzu-engine-gateway.html'},
+ {brand:'มิตซูบิชิ',name:'แหลมฉบัง',loc:'นิคมฯ แหลมฉบัง ชลบุรี',kind:'vehicle',tag:'ประกอบรถยนต์',file:'mitsubishi-laem-chabang.html'},
+ {brand:'มิตซูบิชิ',name:'โรงงานเครื่องยนต์ แหลมฉบัง',loc:'นิคมฯ แหลมฉบัง ชลบุรี',kind:'engine',tag:'เครื่องยนต์',file:'mitsubishi-engine-laem-chabang.html'},
+ {brand:'นิสสัน',name:'บางเสาธง',loc:'ถ.บางนา-ตราด สมุทรปราการ',kind:'vehicle',tag:'ประกอบรถยนต์',file:'nissan-bang-sao-thong.html'},
+ {brand:'นิสสัน',name:'โรงงานเครื่องยนต์ บางเสาธง',loc:'ถ.บางนา-ตราด สมุทรปราการ',kind:'engine',tag:'เครื่องยนต์',file:'nissan-engine-bang-sao-thong.html'},
+ {brand:'ฟอร์ดและออโต้อัลลายแอนซ์',name:'ออโต้อัลลายแอนซ์ (AAT)',loc:'นิคมฯ อีสเทิร์นซีบอร์ด ระยอง',kind:'vehicle',tag:'ประกอบรถยนต์',file:'autoalliance-rayong.html'},
+ {brand:'ฟอร์ดและออโต้อัลลายแอนซ์',name:'ฟอร์ด FTM',loc:'นิคมฯ อีสเทิร์นซีบอร์ด ระยอง',kind:'vehicle',tag:'ประกอบรถยนต์',file:'ford-ftm-rayong.html'},
+ {brand:'มาสด้า',name:'โรงงานเครื่องยนต์และเกียร์',loc:'นิคมฯ อมตะซิตี้ ชลบุรี',kind:'engine',tag:'เครื่องยนต์และเกียร์',file:'mazda-powertrain-amata.html'},
+ {brand:'ซูซูกิ',name:'ระยอง',loc:'นิคมฯ อีสเทิร์นซีบอร์ด ระยอง',kind:'vehicle',tag:'ประกอบรถยนต์',file:'suzuki-rayong.html'},
+ {brand:'เอ็มจี',name:'ระยอง',loc:'นิคมฯ เหมราชอีสเทิร์นซีบอร์ด ระยอง',kind:'vehicle',tag:'ประกอบรถยนต์',file:'mg-rayong.html'},
+ {brand:'ฮีโน่',name:'บางปะกง',loc:'อ.บางปะกง ฉะเชิงเทรา',kind:'vehicle',tag:'รถบรรทุก',file:'hino-bang-pakong.html'}
+];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function render(f){
+  const rows=PLANTS.filter(p=>f==='all'||p.kind===f);
+  const brands=[...new Set(rows.map(p=>p.brand))];
+  document.getElementById('list').innerHTML=brands.map(b=>{
+    const ps=rows.filter(p=>p.brand===b);
+    return `<section class="brand" style="margin-bottom:22px"><div class="brand-head"><h2>${esc(b)}</h2><span>${ps.length} แผนที่</span></div><div class="grid">${
+      ps.map(p=>`<a class="card" href="${p.file}"><span class="tag${p.kind==='engine'?' engine':''}">${esc(p.tag)}</span><span class="t">${esc(p.name)}</span><span class="loc">${esc(p.loc)}</span><span class="go">เปิดแผนที่ →</span></a>`).join('')
+    }</div></section>`;
+  }).join('');
+}
+document.querySelectorAll('#filters button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#filters button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  render(b.dataset.f);
+}));
+render('all');
+</script>
+</body>
+</html>
