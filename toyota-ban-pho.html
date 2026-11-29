@@ -1,0 +1,361 @@
+<title>Ban Pho Milk-Run</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: control strip → KPI row → map + route list side by side → timetable for the chosen route */
+:root{
+  --bg:#F2F4F6; --surface:#FFFFFF; --fg:#15202B; --muted:#596673; --line:#D8DEE4;
+  --accent:#0F4C81; --accent-soft:#E3ECF6; --warn-bg:#FFF4D6; --warn-fg:#6B4B00; --warn-line:#EBCB7A;
+  --land:#EDF0EA; --sea:#D3E4EF; --grid:#D5DCD2; --map-ink:#2B3640; --halo:#FFFFFF;
+  --font:"IBM Plex Sans Thai",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E141A; --surface:#161F28; --fg:#E5EBF0; --muted:#94A2AF; --line:#2A3642;
+  --accent:#7DB2EC; --accent-soft:#1B2D40; --warn-bg:#2D2510; --warn-fg:#F1D58C; --warn-line:#5C4A1C;
+  --land:#1A242D; --sea:#0F2536; --grid:#25313B; --map-ink:#C9D4DD; --halo:#1A242D; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E141A; --surface:#161F28; --fg:#E5EBF0; --muted:#94A2AF; --line:#2A3642;
+  --accent:#7DB2EC; --accent-soft:#1B2D40; --warn-bg:#2D2510; --warn-fg:#F1D58C; --warn-line:#5C4A1C;
+  --land:#1A242D; --sea:#0F2536; --grid:#25313B; --map-ink:#C9D4DD; --halo:#1A242D; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.55}
+.wrap{max-width:1280px;margin:0 auto;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:20px}
+header{display:flex;flex-direction:column;gap:6px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+h1{margin:0;font-size:clamp(24px,3.4vw,34px);line-height:1.25;font-weight:700;text-wrap:balance}
+h2{margin:0;font-size:17px;font-weight:600}
+.sub{margin:0;color:var(--muted);max-width:72ch}
+.notice{background:var(--warn-bg);color:var(--warn-fg);border:1px solid var(--warn-line);border-radius:8px;padding:10px 14px;font-size:14px}
+.controls{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label{font-size:12px;color:var(--muted);font-weight:500}
+select{font:inherit;font-size:14px;padding:7px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+select:focus-visible,button:focus-visible,.route:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{font:inherit;font-size:14px;padding:7px 12px;border:0;background:var(--bg);color:var(--fg);cursor:pointer;font-family:var(--mono)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--surface)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpi .k{font-size:12px;color:var(--muted)}
+.kpi .v{font-family:var(--mono);font-size:24px;font-weight:500;font-variant-numeric:tabular-nums}
+.kpi .n{font-size:12px;color:var(--muted)}
+.main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;min-width:0}
+.mapbox{position:relative;padding:10px}
+.mapbox svg{display:block;width:100%;height:auto;border-radius:6px;cursor:grab;touch-action:pan-y;user-select:none}
+.mapbox svg.drag{cursor:grabbing}
+.zoom{position:absolute;top:20px;right:20px;display:flex;flex-direction:column;gap:4px}
+.zoom button{width:32px;height:32px;font:inherit;font-size:16px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.tip{position:absolute;pointer-events:none;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.15);max-width:240px;z-index:2}
+.tip b{font-weight:600}
+.tip .m{font-family:var(--mono);color:var(--muted);font-size:12px}
+.maphint{font-size:12px;color:var(--muted);padding:2px 4px 0}
+.list{display:flex;flex-direction:column}
+.list-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+.list-head span{font-size:12px;color:var(--muted)}
+.routes{max-height:640px;overflow:auto}
+.route{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer;background:transparent;text-align:left;width:100%;font:inherit;color:inherit;border-left:0;border-right:0;border-top:0}
+.route:hover{background:var(--accent-soft)}
+.route[aria-pressed="true"]{background:var(--accent-soft)}
+.sw{width:14px;height:14px;border-radius:3px;margin-top:4px}
+.rt{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.rt b{font-family:var(--mono);font-weight:500}
+.tag{font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--line);color:var(--muted)}
+.stops{font-size:13px;color:var(--muted);margin-top:2px}
+.metrics{display:flex;flex-wrap:wrap;gap:4px 14px;font-family:var(--mono);font-size:12.5px;margin-top:6px;font-variant-numeric:tabular-nums}
+.bar{display:block;height:5px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%}
+.tt{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.tt-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;align-items:baseline}
+.pattern{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;font-size:13px;min-width:100%}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-weight:500;color:var(--muted);font-size:12px}
+td{font-family:var(--mono);font-variant-numeric:tabular-nums}
+td.c{font-family:var(--font)}
+.assume{font-size:13px;color:var(--muted)}
+.assume ul{margin:6px 0 0;padding-left:20px;display:grid;gap:2px}
+@media (max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.routes{max-height:none}}
+@media (max-width:620px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi .v{font-size:20px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Milk-run routing · ข้อมูลตัวอย่าง</div>
+    <h1>แผนเส้นทาง Milk-Run เข้าโรงงานบ้านโพธิ์</h1>
+    <p class="sub">รถ 1 คันวิ่งรับชิ้นส่วนจาก supplier หลายรายตามลำดับ แล้วส่งเข้าโรงงานประกอบเป็นรอบตามเวลาที่กำหนด จัดเส้นทางด้วยวิธี Clarke–Wright savings โดยมีข้อจำกัดเรื่องความจุรถ จำนวนจุดรับ และเวลาต่อรอบ</p>
+  </header>
+
+  <div class="notice" role="note"><b>ข้อมูลสมมติเพื่อสาธิตเท่านั้น</b> รายชื่อ supplier ชิ้นส่วน ปริมาณ และพิกัดเป็นตัวอย่างที่วางไว้ในนิคมอุตสาหกรรมแถบฉะเชิงเทรา ชลบุรี และระยอง ไม่ใช่เครือข่ายจริงของโตโยต้า ส่วนตำแหน่งโรงงานบ้านโพธิ์เป็นค่าประมาณ</div>
+
+  <section class="controls" aria-label="ตั้งค่าการจัดเส้นทาง">
+    <div class="field">
+      <label for="truck">ประเภทรถ</label>
+      <select id="truck">
+        <option value="8">รถ 6 ล้อ · 8 พาเลท</option>
+        <option value="14" selected>รถ 10 ล้อ · 14 พาเลท</option>
+        <option value="24">รถพ่วง · 24 พาเลท</option>
+      </select>
+    </div>
+    <div class="field">
+      <label id="freqL">รอบส่งต่อวัน</label>
+      <div class="seg" role="group" aria-labelledby="freqL" id="freq">
+        <button type="button" data-v="2">2</button><button type="button" data-v="4" aria-pressed="true">4</button><button type="button" data-v="6">6</button><button type="button" data-v="8">8</button>
+      </div>
+    </div>
+    <div class="field">
+      <label id="stopsL">จุดรับสูงสุดต่อเส้นทาง</label>
+      <div class="seg" role="group" aria-labelledby="stopsL" id="maxs">
+        <button type="button" data-v="3">3</button><button type="button" data-v="4" aria-pressed="true">4</button><button type="button" data-v="5">5</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="kpis" id="kpis" aria-label="สรุป"></section>
+
+  <section class="main">
+    <div class="panel mapbox" id="mapbox">
+      <svg id="map" role="img" aria-label="แผนที่เส้นทาง milk-run"></svg>
+      <div class="zoom"><button type="button" id="zin" aria-label="ซูมเข้า">+</button><button type="button" id="zout" aria-label="ซูมออก">−</button><button type="button" id="zreset" aria-label="รีเซ็ตมุมมอง">⤢</button></div>
+      <div class="tip" id="tip" hidden></div>
+      <div class="maphint">แผนที่แบบย่อ เส้นที่เห็นเป็นเส้นตรงลากระหว่างจุด ไม่ได้วิ่งตามถนนจริง · ลากเพื่อเลื่อน เลื่อนล้อเมาส์หรือกด +/− เพื่อซูม · ชี้ที่จุดเพื่อดูรายละเอียด</div>
+    </div>
+    <div class="panel list">
+      <div class="list-head"><h2>เส้นทาง</h2><span>คลิกเพื่อเลือกเส้นทางบนแผนที่</span></div>
+      <div class="routes" id="routes"></div>
+    </div>
+  </section>
+
+  <section class="panel tt" id="tt"></section>
+
+  <section class="assume">
+    <b>สมมติฐานที่ใช้คำนวณ</b>
+    <ul>
+      <li>ระยะทางบนถนน = ระยะเส้นตรง × 1.35 · ความเร็วเฉลี่ย 45 กม./ชม.</li>
+      <li>เวลาโหลดของที่ supplier จุดละ 20 นาที · เวลาลงของที่โรงงาน 30 นาที · เวลาต่อรอบรวมไม่เกิน 5 ชั่วโมง</li>
+      <li>ช่วงทำงาน 06:00–22:00 (2 กะ) รถออกจากโรงงานรอบแรก 06:00 และออกรอบถัดไปทุก ๆ 16 ชม. ÷ จำนวนรอบต่อวัน</li>
+      <li>รูปแบบรอบเขียนเป็น 1-รอบต่อวัน-lag เช่น 1-4-2 คือรับวันละ 4 รอบ และของที่สั่งในรอบใดจะมาส่งหลังจากนั้น 2 รอบ ค่า lag ในหน้านี้เป็นค่าแนะนำที่คิดจากเวลาต่อรอบ</li>
+      <li>จำนวนรถคิดแยกทีละเส้นทาง ยังไม่ได้คิดกรณีรถคันเดียววิ่งหลายเส้นทาง จึงอาจใช้รถจริงน้อยกว่านี้</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const PLANT={id:'PLANT',name:'โรงงานประกอบรถยนต์ บ้านโพธิ์',est:'อ.บ้านโพธิ์ จ.ฉะเชิงเทรา (ตำแหน่งโดยประมาณ)',lat:13.605,lon:101.085};
+const SUP=[
+ {id:'S01',part:'โครงเบาะนั่ง',est:'นิคมฯ เวลโกรว์',lat:13.585,lon:100.975,ppd:18},
+ {id:'S02',part:'ชุดสายไฟ (wire harness)',est:'นิคมฯ เวลโกรว์',lat:13.574,lon:100.992,ppd:12},
+ {id:'S03',part:'ชิ้นส่วนปั๊มขึ้นรูป',est:'นิคมฯ เวลโกรว์',lat:13.566,lon:100.962,ppd:24},
+ {id:'S04',part:'กระจกบังลม',est:'นิคมฯ เกตเวย์ซิตี้',lat:13.535,lon:101.345,ppd:10},
+ {id:'S05',part:'ชุดท่อไอเสีย',est:'นิคมฯ เกตเวย์ซิตี้',lat:13.524,lon:101.362,ppd:14},
+ {id:'S06',part:'แผงประตูด้านใน',est:'นิคมฯ เกตเวย์ซิตี้',lat:13.546,lon:101.330,ppd:9},
+ {id:'S07',part:'ยางและล้อ',est:'เขตบางปะกง',lat:13.500,lon:101.004,ppd:20},
+ {id:'S08',part:'ชิ้นส่วนเบรก',est:'บางนา-ตราด กม.23',lat:13.600,lon:100.780,ppd:8},
+ {id:'S09',part:'ไฟหน้า-ไฟท้าย',est:'บางนา-ตราด กม.23',lat:13.616,lon:100.796,ppd:7},
+ {id:'S10',part:'ชุดเพลาขับ',est:'นิคมฯ อมตะซิตี้ ชลบุรี',lat:13.430,lon:101.020,ppd:16},
+ {id:'S11',part:'กันชนพลาสติก',est:'นิคมฯ อมตะซิตี้ ชลบุรี',lat:13.415,lon:101.040,ppd:22},
+ {id:'S12',part:'แผงหน้าปัด',est:'นิคมฯ อมตะซิตี้ ชลบุรี',lat:13.425,lon:101.056,ppd:11},
+ {id:'S13',part:'หม้อน้ำ',est:'นิคมฯ ปิ่นทอง ศรีราชา',lat:13.130,lon:101.030,ppd:9},
+ {id:'S14',part:'ชิ้นส่วนหล่อเครื่องยนต์',est:'นิคมฯ ปิ่นทอง ศรีราชา',lat:13.118,lon:101.052,ppd:15},
+ {id:'S15',part:'แบตเตอรี่',est:'นิคมฯ อีสเทิร์นซีบอร์ด ระยอง',lat:13.000,lon:101.110,ppd:10},
+ {id:'S16',part:'ระบบปรับอากาศ',est:'นิคมฯ อีสเทิร์นซีบอร์ด ระยอง',lat:12.988,lon:101.132,ppd:12},
+ {id:'S17',part:'น็อตและสกรู',est:'นิคมฯ ลาดกระบัง',lat:13.715,lon:100.772,ppd:5}
+];
+const COLORS=['#2D6FD6','#E07B24','#139C8C','#C93D8E','#7C9A1E','#8059D0','#C49A1C','#2C9FC9','#D84A4A','#5C8A68','#B4643C','#4A5FC1','#A0527A','#3E8E3E','#9C7A2E','#5B6ED8','#C2553A'];
+const ROAD=1.35,SPEED=45,SVC=20,UNLOAD=30,START=360,END=1320,MAXT=300;
+
+const toR=Math.PI/180;
+function hav(a,b){const dLat=(b.lat-a.lat)*toR,dLon=(b.lon-a.lon)*toR;const s=Math.sin(dLat/2)**2+Math.cos(a.lat*toR)*Math.cos(b.lat*toR)*Math.sin(dLon/2)**2;return 2*6371*Math.asin(Math.sqrt(s));}
+const road=(a,b)=>hav(a,b)*ROAD;
+function stats(stops){let km=0,prev=PLANT;const legs=[];for(const s of stops){const d=road(prev,s);legs.push(d);km+=d;prev=s;}const back=road(prev,PLANT);legs.push(back);km+=back;return {km,legs,T:km/SPEED*60+stops.length*SVC+UNLOAD};}
+
+function plan(cap,freq,maxStops){
+  const I=(END-START)/freq;
+  const direct=[],pool=[];
+  for(const s of SUP){const load=s.ppd/freq;(load>cap?direct:pool).push({s,load});}
+  let routes=pool.map(it=>({stops:[it.s],load:it.load}));
+  const sav=[];
+  for(let i=0;i<pool.length;i++)for(let j=i+1;j<pool.length;j++){const a=pool[i].s,b=pool[j].s;sav.push({a,b,v:road(PLANT,a)+road(PLANT,b)-road(a,b)});}
+  sav.sort((x,y)=>y.v-x.v);
+  const find=s=>routes.find(r=>r.stops.includes(s));
+  for(const {a,b,v} of sav){
+    if(v<=0)break;
+    const A=find(a),B=find(b);if(A===B)continue;
+    if(A.load+B.load>cap+1e-9||A.stops.length+B.stops.length>maxStops)continue;
+    let sa=A.stops.slice(),sb=B.stops.slice();
+    if(sa[sa.length-1]!==a){if(sa[0]===a)sa.reverse();else continue;}
+    if(sb[0]!==b){if(sb[sb.length-1]===b)sb.reverse();else continue;}
+    const m=sa.concat(sb);
+    if(stats(m).T>MAXT)continue;
+    routes=routes.filter(r=>r!==A&&r!==B);routes.push({stops:m,load:A.load+B.load});
+  }
+  const out=[];
+  for(const d of direct)out.push({stops:[d.s],load:d.load,perCycle:Math.ceil(d.load/cap),direct:true});
+  for(const r of routes)out.push({...r,perCycle:1,direct:false});
+  for(const r of out){
+    Object.assign(r,stats(r.stops));
+    const c=r.stops.reduce((p,s)=>({lat:p.lat+s.lat/r.stops.length,lon:p.lon+s.lon/r.stops.length}),{lat:0,lon:0});
+    r.bearing=Math.atan2(c.lon-PLANT.lon,c.lat-PLANT.lat);
+  }
+  out.sort((x,y)=>x.bearing-y.bearing);
+  let kmDay=0,fleet=0,lfSum=0,base=0;
+  out.forEach((r,i)=>{
+    r.id='R'+(i+1);r.color=COLORS[i%COLORS.length];
+    const cyc=Math.ceil(r.T/I);
+    r.fleet=cyc*r.perCycle;r.lag=cyc+1;r.lf=r.load/(cap*r.perCycle);r.kmDay=r.km*freq*r.perCycle;
+    kmDay+=r.kmDay;fleet+=r.fleet;lfSum+=r.lf;
+  });
+  for(const s of SUP)base+=2*road(PLANT,s)*freq*Math.ceil(s.ppd/freq/cap);
+  return {routes:out,I,freq,cap,kmDay,fleet,lf:lfSum/out.length,base};
+}
+
+const fmtT=m=>{m=((Math.round(m)%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
+const fmtDur=m=>{m=Math.round(m);return Math.floor(m/60)+' ชม. '+String(m%60).padStart(2,'0')+' น.';};
+const n0=x=>Math.round(x).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------- state ----------
+const st={cap:14,freq:4,maxs:4,sel:null,P:null};
+function recompute(){st.P=plan(st.cap,st.freq,st.maxs);if(st.sel&&!st.P.routes.find(r=>r.id===st.sel))st.sel=null;renderAll();}
+function renderAll(){renderKpis();renderList();renderMap();renderTT();}
+
+function renderKpis(){
+  const P=st.P,save=1-P.kmDay/P.base;
+  document.getElementById('kpis').innerHTML=
+   `<div class="kpi"><span class="k">เส้นทาง</span><span class="v">${P.routes.length}</span><span class="n">supplier ${SUP.length} ราย</span></div>`+
+   `<div class="kpi"><span class="k">รถที่ต้องใช้</span><span class="v">${P.fleet} คัน</span><span class="n">คิดแยกตามเส้นทาง</span></div>`+
+   `<div class="kpi"><span class="k">ระยะทางรวมต่อวัน</span><span class="v">${n0(P.kmDay)} กม.</span><span class="n">ถ้าแต่ละรายวิ่งส่งเอง ${n0(P.base)} กม. (ลดลง ${Math.round(save*100)}%)</span></div>`+
+   `<div class="kpi"><span class="k">โหลดเฉลี่ยต่อเที่ยว</span><span class="v">${Math.round(P.lf*100)}%</span><span class="n">ของความจุ ${P.cap} พาเลท</span></div>`;
+}
+
+function renderList(){
+  const el=document.getElementById('routes');
+  el.innerHTML=st.P.routes.map(r=>{
+    const lf=Math.min(1,r.lf);
+    return `<button type="button" class="route" data-r="${r.id}" aria-pressed="${st.sel===r.id}">
+      <span class="sw" style="background:${r.color}"></span>
+      <span style="min-width:0">
+        <span class="rt"><b>${r.id}</b><span>${r.stops.length} จุดรับ</span>${r.direct?`<span class="tag">ส่งตรง ${r.perCycle} คัน/รอบ</span>`:''}</span>
+        <span class="stops" style="display:block">${r.stops.map(s=>esc(s.id+' '+s.part)).join(' → ')}</span>
+        <span class="metrics"><span>${r.km.toFixed(1)} กม./รอบ</span><span>${fmtDur(r.T)}</span><span>${r.load.toFixed(1)} พาเลท</span><span>รถ ${r.fleet} คัน</span></span>
+        <span class="bar" aria-hidden="true"><i style="width:${lf*100}%;background:${r.color}"></i></span>
+      </span></button>`;
+  }).join('');
+  el.querySelectorAll('.route').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.r;st.sel=st.sel===id?null:id;renderList();renderMap();renderTT();}));
+}
+
+function renderTT(){
+  const P=st.P,r=P.routes.find(x=>x.id===st.sel)||P.routes[0];
+  let rows='';
+  for(let k=0;k<P.freq;k++){
+    const dep=START+k*P.I,arr=dep+r.T;let t=dep;const cells=[];
+    r.stops.forEach((s,i)=>{t+=r.legs[i]/SPEED*60;cells.push(fmtT(t));t+=SVC;});
+    rows+=`<tr><td>${k+1}</td><td>${fmtT(dep)}</td>${cells.map(c=>`<td>${c}</td>`).join('')}<td>${fmtT(arr)}</td></tr>`;
+  }
+  document.getElementById('tt').innerHTML=`
+    <div class="tt-head"><h2><span class="sw" style="display:inline-block;vertical-align:-1px;background:${r.color}"></span> ตารางเวลา ${r.id}${st.sel?'':' (ยังไม่ได้เลือกเส้นทาง จึงแสดงเส้นทางแรก)'}</h2>
+    <span class="pattern">รูปแบบรอบ 1-${P.freq}-${r.lag} · ระยะห่างแต่ละรอบ ${fmtDur(P.I)} · เวลาต่อรอบ ${fmtDur(r.T)}</span></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>รอบ</th><th>ออกจากโรงงาน</th>${r.stops.map(s=>`<th>ถึง ${s.id}<br><span style="font-weight:400">${esc(s.part)}</span></th>`).join('')}<th>ถึงโรงงาน</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`;
+}
+
+// ---------- map ----------
+const B={latMin:12.9,latMax:13.78,lonMin:100.68,lonMax:101.45};
+const CL=Math.cos(13.34*toR),K=1000;
+const px=lon=>(lon-B.lonMin)*CL*K,py=lat=>(B.latMax-lat)*K;
+const W=px(B.lonMax),H=py(B.latMin);
+const COAST=[[13.535,100.68],[13.515,100.78],[13.49,100.86],[13.47,100.935],[13.43,100.962],[13.36,100.975],[13.30,100.93],[13.24,100.915],[13.17,100.915],[13.08,100.88],[12.98,100.875],[12.93,100.862],[12.9,100.87],[12.9,100.68]];
+const TOWNS=[['ฉะเชิงเทรา',13.69,101.072],['ชลบุรี',13.362,100.99],['ศรีราชา',13.17,100.93],['บางปะกง',13.49,100.955],['พนัสนิคม',13.45,101.18],['พานทอง',13.46,101.10],['แปลงยาว',13.58,101.29],['บ้านบึง',13.31,101.11]];
+let vb={x:0,y:0,w:W,h:H};
+const svg=document.getElementById('map');
+svg.style.aspectRatio=W+' / '+H;
+
+function renderMap(){
+  const rect=svg.getBoundingClientRect();
+  const u=vb.w/Math.max(rect.width,1); // svg units per CSS pixel
+  const f=x=>(x*u).toFixed(2);
+  svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  let s=`<rect x="-2000" y="-2000" width="${W+4000}" height="${H+4000}" fill="var(--land)"/>`;
+  s+=`<polygon points="${COAST.map(([la,lo])=>px(lo)+','+py(la)).join(' ')} ${px(100.0)},${py(12.9)} ${px(100.0)},${py(13.535)}" fill="var(--sea)"/>`;
+  for(let la=13.0;la<=13.75;la+=0.1){const y=py(la);s+=`<line x1="-2000" x2="${W+2000}" y1="${y}" y2="${y}" stroke="var(--grid)" stroke-width="${f(1)}"/><text x="${vb.x+6*u}" y="${y-3*u}" font-size="${f(10)}" fill="var(--map-ink)" opacity=".55" font-family="IBM Plex Mono,monospace">${la.toFixed(1)}°N</text>`;}
+  for(let lo=100.7;lo<=101.45;lo+=0.1){const x=px(lo);s+=`<line y1="-2000" y2="${H+2000}" x1="${x}" x2="${x}" stroke="var(--grid)" stroke-width="${f(1)}"/><text x="${x+3*u}" y="${vb.y+vb.h-6*u}" font-size="${f(10)}" fill="var(--map-ink)" opacity=".55" font-family="IBM Plex Mono,monospace">${lo.toFixed(1)}°E</text>`;}
+  s+=`<text x="${px(100.76)}" y="${py(13.2)}" font-size="${f(15)}" fill="var(--map-ink)" opacity=".5" font-style="italic">อ่าวไทย</text>`;
+  for(const [n,la,lo] of TOWNS)s+=`<text x="${px(lo)}" y="${py(la)}" font-size="${f(11)}" fill="var(--map-ink)" opacity=".55" text-anchor="middle">${n}</text>`;
+  // routes
+  const rs=st.P.routes,sel=st.sel;
+  const order=rs.slice().sort((a,b)=>(a.id===sel)-(b.id===sel));
+  for(const r of order){
+    const on=!sel||sel===r.id;
+    const pts=[PLANT,...r.stops,PLANT];
+    const op=on?0.95:0.15,w=sel===r.id?4:2.4;
+    s+=`<polyline points="${pts.map(p=>px(p.lon)+','+py(p.lat)).join(' ')}" fill="none" stroke="${r.color}" stroke-width="${f(w)}" stroke-linejoin="round" opacity="${op}" ${r.direct?`stroke-dasharray="${f(6)} ${f(4)}"`:''}/>`;
+    for(let i=0;i<pts.length-1;i++){
+      const a=pts[i],b=pts[i+1];const x1=px(a.lon),y1=py(a.lat),x2=px(b.lon),y2=py(b.lat);
+      if(Math.hypot(x2-x1,y2-y1)<30*u)continue;
+      const mx=(x1+x2)/2,my=(y1+y2)/2,ang=Math.atan2(y2-y1,x2-x1)*180/Math.PI,a6=(on?6:4)*u;
+      s+=`<polygon points="${a6},0 ${-a6},${-a6*0.8} ${-a6},${a6*0.8}" fill="${r.color}" opacity="${op}" transform="translate(${mx} ${my}) rotate(${ang})"/>`;
+    }
+  }
+  // suppliers
+  for(const r of rs){
+    const on=!sel||sel===r.id;
+    for(const sp of r.stops){
+      const x=px(sp.lon),y=py(sp.lat);
+      s+=`<g class="pt" data-id="${sp.id}" opacity="${on?1:0.35}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="${f(7)}" fill="${r.color}" stroke="var(--halo)" stroke-width="${f(2)}"/>`;
+      if(on)s+=`<text x="${x+10*u}" y="${y+4*u}" font-size="${f(11)}" font-family="IBM Plex Mono,monospace" fill="var(--map-ink)" stroke="var(--land)" stroke-width="${f(3)}" paint-order="stroke">${sp.id}</text>`;
+      s+=`</g>`;
+    }
+  }
+  // plant
+  const X=px(PLANT.lon),Y=py(PLANT.lat),q=11*u;
+  s+=`<g class="pt" data-id="PLANT" style="cursor:pointer"><rect x="${X-q}" y="${Y-q}" width="${2*q}" height="${2*q}" rx="${f(3)}" fill="var(--map-ink)" stroke="var(--halo)" stroke-width="${f(2.5)}"/><text x="${X}" y="${Y+4*u}" text-anchor="middle" font-size="${f(11)}" font-weight="700" fill="var(--land)">P</text>
+  <text x="${X+16*u}" y="${Y-6*u}" font-size="${f(12.5)}" font-weight="600" fill="var(--map-ink)" stroke="var(--land)" stroke-width="${f(3.5)}" paint-order="stroke">โรงงานบ้านโพธิ์</text></g>`;
+  // scale bar 20 km
+  const sb=20/111.32*K,sx=vb.x+vb.w-sb-16*u,sy=vb.y+vb.h-22*u;
+  s+=`<g><rect x="${sx-6*u}" y="${sy-16*u}" width="${sb+12*u}" height="${26*u}" rx="${f(4)}" fill="var(--land)" opacity=".85"/><line x1="${sx}" x2="${sx+sb}" y1="${sy}" y2="${sy}" stroke="var(--map-ink)" stroke-width="${f(2)}"/><line x1="${sx}" x2="${sx}" y1="${sy-4*u}" y2="${sy+4*u}" stroke="var(--map-ink)" stroke-width="${f(2)}"/><line x1="${sx+sb}" x2="${sx+sb}" y1="${sy-4*u}" y2="${sy+4*u}" stroke="var(--map-ink)" stroke-width="${f(2)}"/><text x="${sx+sb/2}" y="${sy-6*u}" text-anchor="middle" font-size="${f(10)}" fill="var(--map-ink)" font-family="IBM Plex Mono,monospace">20 กม.</text></g>`;
+  svg.innerHTML=s;
+}
+
+// tooltip
+const tip=document.getElementById('tip'),box=document.getElementById('mapbox');
+svg.addEventListener('pointermove',e=>{
+  const g=e.target.closest&&e.target.closest('.pt');
+  if(!g||drag){tip.hidden=true;return;}
+  const id=g.dataset.id;let html;
+  if(id==='PLANT')html=`<b>${esc(PLANT.name)}</b><div class="m">${esc(PLANT.est)}</div><div>รับของเข้า ${st.P.freq} รอบต่อวัน จาก ${st.P.routes.length} เส้นทาง</div>`;
+  else{const sp=SUP.find(s=>s.id===id),r=st.P.routes.find(r=>r.stops.includes(sp));
+    html=`<b>${sp.id} · ${esc(sp.part)}</b><div class="m">${esc(sp.est)}</div><div>${sp.ppd} พาเลท/วัน · ${(sp.ppd/st.P.freq).toFixed(1)} พาเลท/รอบ</div><div>อยู่ในเส้นทาง ${r.id} · ห่างโรงงาน ${road(PLANT,sp).toFixed(0)} กม.</div>`;}
+  tip.innerHTML=html;tip.hidden=false;
+  const b=box.getBoundingClientRect();let x=e.clientX-b.left+14,y=e.clientY-b.top+14;
+  if(x+tip.offsetWidth>b.width-8)x=e.clientX-b.left-tip.offsetWidth-14;
+  if(y+tip.offsetHeight>b.height-8)y=e.clientY-b.top-tip.offsetHeight-14;
+  tip.style.left=x+'px';tip.style.top=y+'px';
+});
+svg.addEventListener('pointerleave',()=>{tip.hidden=true;});
+svg.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('.pt');if(!g||g.dataset.id==='PLANT')return;const r=st.P.routes.find(r=>r.stops.some(s=>s.id===g.dataset.id));if(r){st.sel=r.id;renderList();renderMap();renderTT();}});
+
+// pan & zoom
+function clampVB(){vb.w=Math.min(W,Math.max(W/8,vb.w));vb.h=vb.w*H/W;vb.x=Math.min(W-vb.w,Math.max(0,vb.x));vb.y=Math.min(H-vb.h,Math.max(0,vb.y));}
+function zoomAt(cx,cy,fz){const nw=Math.min(W,Math.max(W/8,vb.w*fz)),k=nw/vb.w;vb.x=cx-(cx-vb.x)*k;vb.y=cy-(cy-vb.y)*k;vb.w=nw;clampVB();renderMap();}
+function toSvg(e){const r=svg.getBoundingClientRect();return {x:vb.x+(e.clientX-r.left)/r.width*vb.w,y:vb.y+(e.clientY-r.top)/r.height*vb.h};}
+svg.addEventListener('wheel',e=>{e.preventDefault();const p=toSvg(e);zoomAt(p.x,p.y,e.deltaY<0?0.8:1.25);},{passive:false});
+let drag=null;
+svg.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;drag={x:e.clientX,y:e.clientY,vx:vb.x,vy:vb.y,moved:false};});
+window.addEventListener('pointermove',e=>{if(!drag)return;const r=svg.getBoundingClientRect(),k=vb.w/r.width;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3){drag.moved=true;svg.classList.add('drag');}vb.x=drag.vx-dx*k;vb.y=drag.vy-dy*k;clampVB();renderMap();});
+window.addEventListener('pointerup',()=>{drag=null;svg.classList.remove('drag');});
+document.getElementById('zin').onclick=()=>zoomAt(vb.x+vb.w/2,vb.y+vb.h/2,0.7);
+document.getElementById('zout').onclick=()=>zoomAt(vb.x+vb.w/2,vb.y+vb.h/2,1/0.7);
+document.getElementById('zreset').onclick=()=>{vb={x:0,y:0,w:W,h:H};renderMap();};
+window.addEventListener('resize',renderMap);
+
+// controls
+document.getElementById('truck').addEventListener('change',e=>{st.cap=+e.target.value;recompute();});
+function seg(id,key){const g=document.getElementById(id);g.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));st[key]=+b.dataset.v;recompute();}));}
+seg('freq','freq');seg('maxs','maxs');
+recompute();
+</script>
