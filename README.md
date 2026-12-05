@@ -29,3 +29,15 @@ Routes are planned with the Clarke–Wright savings heuristic under truck capaci
 | Suzuki Rayong | suzuki-rayong.html |
 | MG Rayong | mg-rayong.html |
 | Hino Bang Pakong | hino-bang-pakong.html |
+
+## Tests
+
+The pages are tested with Node's built-in test runner and Playwright (headless Chromium). The tests check that every page renders without errors and without sideways scrolling on a phone, that route plans respect truck capacity, stop and cycle-time limits for every control setting, that the controls work, and that `index.html` and this README list every map.
+
+```bash
+npm ci
+npx playwright install chromium
+npm test
+```
+
+GitHub Actions runs the same tests on every push to `main` and on every pull request (`.github/workflows/test.yml`).
