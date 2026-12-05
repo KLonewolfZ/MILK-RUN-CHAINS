@@ -8,7 +8,8 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MAPS = readdirSync(ROOT).filter((f) => f.endsWith('.html') && f !== 'index.html').sort();
+const NOT_MAPS = new Set(['index.html', 'explorer.html']);
+const MAPS = readdirSync(ROOT).filter((f) => f.endsWith('.html') && !NOT_MAPS.has(f)).sort();
 const fileUrl = (f) => pathToFileURL(path.join(ROOT, f)).href;
 
 // Truck capacities, deliveries per day and max stops offered by each page's controls.
@@ -150,6 +151,66 @@ for (const file of MAPS) {
     }
   });
 }
+
+// What a map page shows for its default settings: the plant, the suppliers and the four KPI tiles.
+const snapshot = () => ({
+  plant: PLANT,
+  suppliers: SUP,
+  kpis: [...document.querySelectorAll('#kpis .kpi')].map((k) => k.innerText),
+  routes: st.P.routes.map((r) => r.stops.map((s) => s.id).join('>')),
+});
+
+test('explorer.html is up to date with the map pages', () => {
+  const html = readFileSync(path.join(ROOT, 'explorer.html'), 'utf8');
+  const keys = [...html.matchAll(/"key":"([^"]+)"/g)].map((m) => m[1] + '.html').sort();
+  assert.deepEqual(keys, MAPS, 'run "npm run build:explorer" after adding, removing or renaming a map page');
+});
+
+test('explorer.html shows every plant exactly as its own page does', async () => {
+  const { context, page, errors } = await openPage('explorer.html');
+  try {
+    assert.equal(await page.locator('#plant option').count(), MAPS.length, 'picker should list every plant');
+    for (const file of MAPS) {
+      const key = file.replace(/\.html$/, '');
+      await page.selectOption('#plant', key);
+      await page.waitForFunction((k) => location.hash === '#' + k, key);
+      const got = await page.evaluate(snapshot);
+
+      const single = await openPage(file);
+      const want = await single.page.evaluate(snapshot);
+      await single.context.close();
+
+      assert.deepEqual(got, want, `${key}: explorer differs from ${file}; run "npm run build:explorer"`);
+      assert.equal(await page.locator('#single').getAttribute('href'), file);
+      assert.equal(
+        await page.locator('#map g.pt circle').count(),
+        want.suppliers.length,
+        `${key}: every supplier should be drawn once`,
+      );
+    }
+    assert.deepEqual(errors, [], 'explorer reported errors while switching plants');
+  } finally {
+    await context.close();
+  }
+});
+
+test('explorer.html opens the plant named in the link', async () => {
+  const key = MAPS[MAPS.length - 1].replace(/\.html$/, '');
+  const context = await browser.newContext();
+  await context.route('**/*', (route) =>
+    route.request().url().startsWith('file:') ? route.continue() : route.abort(),
+  );
+  const page = await context.newPage();
+  try {
+    await page.goto(fileUrl('explorer.html') + '#' + key);
+    assert.equal(await page.locator('#plant').inputValue(), key);
+    await page.setViewportSize({ width: 390, height: 800 });
+    const phoneWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(phoneWidth <= 390, `explorer scrolls horizontally at phone width (${phoneWidth}px)`);
+  } finally {
+    await context.close();
+  }
+});
 
 test('index.html renders a card per map and the filters work', async () => {
   const { context, page, errors } = await openPage('index.html');
