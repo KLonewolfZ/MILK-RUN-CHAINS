@@ -6,6 +6,20 @@ Interactive milk-run routing maps for automotive plants in Thailand. Each page i
 
 Routes are planned with the Clarke–Wright savings heuristic under truck capacity, max stops per route and a 5-hour cycle limit. Lines on the map are straight segments between stops, not road paths.
 
+## Plant explorer
+
+`explorer.html` shows every plant on one page with a plant picker. A link can open a given plant directly, for example `explorer.html#honda-ayutthaya`.
+
+The explorer is generated from the single map pages, so both always show the same plans. After adding, removing or changing a map page, regenerate it:
+
+```bash
+npm run build:explorer
+```
+
+The tests fail if the explorer is out of date with the map pages.
+
+## Map pages
+
 | Plant | File |
 |---|---|
 | Toyota Ban Pho | toyota-ban-pho.html |
